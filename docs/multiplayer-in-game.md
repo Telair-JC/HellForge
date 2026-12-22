@@ -3,7 +3,7 @@
 <!-- diataxis: explanation -->
 
 This page is for contributors working on what co-op players share in game: stats, the assets a change needs, pickups,
-each player's projectile swaps and edited rounds, deployables, the mod channel, and mod content.
+missions, each player's projectile swaps and edited rounds, deployables, the mod channel, and mod content.
 
 Players see the stats choice in [multiplayer.md](multiplayer.md). The backends, the Steam link and joins are in
 [Co-op internals](multiplayer-internals.md).
@@ -120,6 +120,31 @@ profiles too and survives a reload:
 - It works out the amount from the pile itself (`MissionService.Rewards`) and pays a pile once.
   `ProfileStore.ApplyPickup` saves the receipt with the item (`progression.paidPiles`, "mission/pile", the last 256).
   So a relayed copy, a retried request or a restart adds nothing.
+
+## Missions in co-op
+
+Only the host's game sends `POST /Operation/Mission/end`. A joiner's backend never hears of the mission, so without a
+relay the joiner gets no XP, requisition, medals, samples or weapon XP.
+
+`CoopRewardShare` (`src/HellForge.LocalBackend/Multiplayer/CoopRewardShare.cs`) tells each joiner's backend what the
+mission was, and that backend pays its own player:
+
+- The host sends `reward.settled` [host id, joiner id, mission id, difficulty, won, objectives, common, rare, super,
+  package count, package ids] to each other player in its report who is in a lobby it hosts.
+- The frame names facts, not amounts. The joiner works out XP, requisition and medals from its own Mission Rewards
+  (`MissionService.PaySettled`).
+- The samples are the squad's total, as the host's own. The package ids are the joiner's own entry of the report, so its
+  weapon earns too.
+- The joiner takes the frame only from the host of the lobby it joined, and only when the frame names that host and this
+  machine. Steam friendship is not asked: a stranger in a public lobby is paid too, and can pay a joiner of its own.
+  Every value must be one a mission can give.
+- `ProfileStore.ApplyMissionRewards` pays a mission id once, so a repeated frame adds nothing. A co-op mission also leaves
+  a receipt for 30 days (`progression.coopRewardReceipts`), so a frame sent again after 64 other missions adds nothing either.
+- The joiner answers `reward.received` [mission id] once its profile is saved.
+
+The host keeps each delivery in its profile (`progression.coopRewards`, `CoopRewardOutbox`), saved in the same change as
+its own payout. It sends the delivery again every 15 s while the joiner is in its lobby and drops it after 7 days. The
+game is served neither the queue nor the receipts.
 
 ## Shots in co-op
 

@@ -37,17 +37,25 @@ public sealed class MissionService
     readonly ProfileStore profile;
     readonly ConcurrentDictionary<long, int> operationDifficulty = new();
     readonly PickupRelay? pickups;
+    readonly CoopRewardRelay? coop;
 
     // This session's mod weapons, set by LocalBackend: their packages earn too.
     public RegisteredItems? Registered { get; init; }
     // The player's Steam account, which picks them out of a report that lists the whole squad; set by the backend's program.
     public ulong? LocalAccount { get; init; }
 
-    public MissionService(ProfileStore profile, PickupRelay? pickups = null)
+    public MissionService(ProfileStore profile, PickupRelay? pickups = null, CoopRewardRelay? coop = null)
     {
         this.profile = profile;
         this.pickups = pickups;
+        this.coop = coop;
         if (pickups != null) pickups.Credit = Credit;
+        if (coop != null)
+        {
+            coop.Credit = PaySettled;
+            coop.Owed = host => CoopRewardOutbox.Read(profile.PendingRewards(), host).ToList();
+            coop.Settle = (host, guest, mission) => CoopRewardOutbox.Remove(profile, host, guest, mission);
+        }
     }
 
     // The HellForge war, told of each mission (HellForgeWar); its reports never change a reply.
@@ -181,6 +189,7 @@ public sealed class MissionService
         var player = LocalParticipant(body);
         var tracks = ReportedTracks(player);
         var updates = new JsonArray();
+        var owed = Owed(body, missionId, difficulty, success, objectives, grants);
         var paid = profile.ApplyMissionRewards(experience, grants, missionId, (progression, inventory) =>
         {
             foreach (var track in tracks)
@@ -191,7 +200,9 @@ public sealed class MissionService
                     update["platformAccountId"] = account.GetString();
                 updates.Add((JsonNode)update);
             }
+            CoopRewardOutbox.Enqueue(progression, owed);
         });
+        if (paid && owed.Count > 0) coop?.OnQueued(owed);
         if (!paid)
         {
             experience = 0;
@@ -213,7 +224,7 @@ public sealed class MissionService
     }
 
     // This player's entry of the report: the one with their account, else the first. A host's report lists every player, its
-    // own first (captured); a friend's backend gets no report of its own, so a friend's weapon earns nothing yet.
+    // own first (captured); a joiner's backend gets no report of its own, so the host's tells it (CoopRewardRelay).
     JsonElement? LocalParticipant(JsonElement body)
     {
         if (body.ValueKind != JsonValueKind.Object || !body.TryGetProperty("participants", out var participants) || participants.ValueKind != JsonValueKind.Array) return null;
@@ -236,10 +247,73 @@ public sealed class MissionService
         foreach (var package in packages.EnumerateArray())
         {
             if (!TryInt(package, "id32", out var id) || id is <= 0 or > uint.MaxValue || tracks.Count == MaxPackageUpdates || tracks.Any(t => t.Package == id)) continue;
-            if (WeaponMastery.Vanilla((uint)id) is { } vanilla && WeaponMastery.IsWeapon(vanilla)) tracks.Add(vanilla);
-            else if (Registered?.Track((uint)id) is { } copy && !Registered.IsLeftOut(copy.Item!)) tracks.Add(copy);
+            if (TrackFor((uint)id) is { } track) tracks.Add(track);
         }
         return tracks;
+    }
+
+    // The package's track when it can earn: a weapon's, or a mod weapon's the player may have.
+    MasteryTrack? TrackFor(uint id)
+    {
+        if (WeaponMastery.Vanilla(id) is { } vanilla && WeaponMastery.IsWeapon(vanilla)) return vanilla;
+        return Registered?.Track(id) is { } copy && !Registered.IsLeftOut(copy.Item!) ? copy : null;
+    }
+
+    // The package ids a player's entry of the report names, each once, 15 at most.
+    static List<uint> ReportedPackages(JsonElement player)
+    {
+        var ids = new List<uint>();
+        if (!player.TryGetProperty("progressedPackages", out var packages) || packages.ValueKind != JsonValueKind.Array) return ids;
+        foreach (var package in packages.EnumerateArray())
+            if (TryInt(package, "id32", out var id) && id is > 0 and <= uint.MaxValue && ids.Count < MaxPackageUpdates && !ids.Contains((uint)id)) ids.Add((uint)id);
+        return ids;
+    }
+
+    // What this host owes each other player in its report, for the ones it may tell now (CoopRewardRelay.Eligible): the
+    // mission's facts, the squad's samples, and that player's own packages. Nothing when this machine is not in the report.
+    IReadOnlyList<CoopRewardRelay.Delivery> Owed(JsonElement body, string? mission, int difficulty, bool success, int objectives, Dictionary<uint, long> grants)
+    {
+        if (coop?.Eligible is not { } eligible || LocalAccount is not { } host || mission == null || body.ValueKind != JsonValueKind.Object ||
+            !body.TryGetProperty("participants", out var players) || players.ValueKind != JsonValueKind.Array) return [];
+        var squad = new Dictionary<ulong, List<uint>>();
+        foreach (var player in players.EnumerateArray().Take(16))
+            if (player.ValueKind == JsonValueKind.Object && player.TryGetProperty("platformAccountId", out var account) && account.ValueKind == JsonValueKind.String &&
+                ulong.TryParse(account.GetString(), System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var id) && id != 0 && !squad.ContainsKey(id))
+                squad[id] = ReportedPackages(player);
+        if (!squad.ContainsKey(host)) return [];
+        var level = Math.Clamp(difficulty, 0, MissionRewardTable.LastDifficulty);
+        var until = DateTime.UtcNow.AddDays(CoopRewardRelay.KeptDays);
+        var owed = new List<CoopRewardRelay.Delivery>();
+        foreach (var (guest, packages) in squad)
+        {
+            if (guest == host || !eligible(guest)) continue;
+            var settled = new CoopRewardRelay.Settled(mission, level, success, Math.Min(objectives, 20),
+                Math.Min(grants.GetValueOrDefault(CoopRewardRelay.CommonId), CoopRewardRelay.MaxCommon),
+                Math.Min(grants.GetValueOrDefault(CoopRewardRelay.RareId), CoopRewardRelay.MaxRare),
+                Math.Min(grants.GetValueOrDefault(CoopRewardRelay.SuperId), CoopRewardRelay.MaxSuper), packages);
+            if (settled.Valid) owed.Add(new CoopRewardRelay.Delivery(host, guest, settled, until));
+        }
+        return owed;
+    }
+
+    // A mission a host's backend settled for this player (CoopRewardRelay): paid from this player's own Mission Rewards, with
+    // the squad's samples and the weapons the host's report named for them, once per mission. False when it was paid before.
+    bool PaySettled(CoopRewardRelay.Settled settled)
+    {
+        var reward = RewardTable.For(settled.Difficulty);
+        var experience = Rewards.Earned(reward.Experience, settled.Success, settled.Objectives);
+        var grants = new Dictionary<uint, long>();
+        if (settled.Success && reward.Requisition > 0) grants[RequisitionMixId] = reward.Requisition;
+        if (settled.Success && reward.Medals > 0) grants[MedalsMixId] = reward.Medals;
+        if (settled.Common > 0) grants[CoopRewardRelay.CommonId] = settled.Common;
+        if (settled.Rare > 0) grants[CoopRewardRelay.RareId] = settled.Rare;
+        if (settled.Super > 0) grants[CoopRewardRelay.SuperId] = settled.Super;
+        var tracks = settled.Packages.Select(TrackFor).OfType<MasteryTrack>().ToList();
+        return profile.ApplyMissionRewards(experience, grants, settled.Mission, (progression, inventory) =>
+        {
+            foreach (var track in tracks) WeaponMastery.Earn(track, progression, inventory, experience, id => profile.Grantable(id, inventory));
+            CoopRewardOutbox.Record(progression, settled.Mission);
+        });
     }
 
     const int MaxPackageUpdates = 15;

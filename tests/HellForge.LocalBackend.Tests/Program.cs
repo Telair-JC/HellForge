@@ -752,6 +752,9 @@ try
     PickupShareTests.Run(root, Check);
     results.Add(new { mode = "pickup-share", outcome = "passed" });
     Console.WriteLine("PASS pickup share: a pickup pays every backend in the lobby once (a joiner's through the host), not players left out, not from outside the lobby; receipts survive a restart");
+    CoopRewardShareTests.Run(root, Check);
+    results.Add(new { mode = "coop-rewards", outcome = "passed" });
+    Console.WriteLine("PASS co-op rewards: the host's mission pays each joiner from its own settings once, with the squad's samples and its own weapon; lost frames and answers are sent again, forged or out-of-range missions pay nothing, the host's queue survives a restart");
     RecordGuardTests.Run(root, Check);
     await DirectoryTests.Run(root, Check);
     results.Add(new { mode = "directory", outcome = "passed" });

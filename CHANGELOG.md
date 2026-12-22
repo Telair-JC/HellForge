@@ -94,6 +94,10 @@ On `dev`, since 0.5.0-beta.
 
 ### Fixed
 
+- **A player who joins your lobby is paid for the mission.** Only the host's game reports a finished mission, so a joiner
+  got no XP, requisition, medals, samples or weapon XP. The host's backend now tells each player in its lobby what the
+  mission was, and that player's backend pays from their own Mission Rewards, with the squad's samples. The host
+  sends again for up to 7 days if the player does not confirm.
 - **Mods' explosions and projectiles in the editor's pickers.** A mod's explosions were missing from the explosion picker
   when the game loaded its projectiles after its entities. The editor now looks again once they load. Mods' projectiles
   are in the projectile picker too, under Mods, with their names.

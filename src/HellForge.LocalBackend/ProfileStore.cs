@@ -142,14 +142,25 @@ public sealed class ProfileStore : IDisposable
         return false;
     }
 
-    // A section as the client gets it: mod weapons' progress stays out (RegisteredItems serves what this session's mods use).
-    // Called with gate held.
+    // A section as the client gets it: mod weapons' progress stays out (RegisteredItems serves what this session's mods use), and
+    // so do the missions this host still owes its joiners and the receipts of co-op missions (CoopRewardOutbox). Called with
+    // gate held.
     JsonNode? Served(string section)
     {
-        if (section != "progression" || profile[section] is not JsonObject progression || !progression.ContainsKey(ModPackages.Section)) return profile[section];
+        if (section != "progression" || profile[section] is not JsonObject progression ||
+            (!progression.ContainsKey(ModPackages.Section) && !progression.ContainsKey(CoopRewardOutbox.Section) &&
+             !progression.ContainsKey(CoopRewardOutbox.ReceiptSection))) return profile[section];
         var served = (JsonObject)progression.DeepClone();
         served.Remove(ModPackages.Section);
+        served.Remove(CoopRewardOutbox.Section);
+        served.Remove(CoopRewardOutbox.ReceiptSection);
         return served;
+    }
+
+    // The missions this host still owes its joiners (CoopRewardOutbox): a copy, null when none.
+    public JsonObject? PendingRewards()
+    {
+        lock (gate) return profile["progression"]?[CoopRewardOutbox.Section]?.DeepClone() as JsonObject;
     }
 
     // What is saved about mod weapons (HellForge.Core ModPackages).
@@ -349,7 +360,8 @@ public sealed class ProfileStore : IDisposable
     // whatever the mission report claims was found. A mission id is paid once: it is saved with the rewards
     // (progression.paidMissions, the last PaidMissionsKept), so a retried Mission/end, also after a restart, pays nothing
     // and returns false. A report without an id is paid. The receipt is diemitze's idea (PR #27). Also runs in the same
-    // change, so what it does (weapon mastery) is paid once with the rest.
+    // change, so what it does (weapon mastery) is paid once with the rest. A co-op mission's longer receipt
+    // (CoopRewardOutbox) refuses it too, after the short history has rolled over.
     public const int PaidMissionsKept = 64;
 
     public bool ApplyMissionRewards(long experience, IReadOnlyDictionary<uint, long> items, string? missionId = null, Action<JsonObject, JsonArray>? also = null) =>
@@ -357,6 +369,7 @@ public sealed class ProfileStore : IDisposable
         {
             if (!string.IsNullOrEmpty(missionId))
             {
+                if (CoopRewardOutbox.Recorded(progression, missionId)) return false;
                 var paid = progression["paidMissions"] as JsonArray ?? [];
                 if (paid.Any(p => p is JsonValue v && v.TryGetValue<string>(out var id) && id == missionId)) return false;
                 paid.Add((JsonNode)missionId);

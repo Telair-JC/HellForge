@@ -45,6 +45,8 @@ public sealed record BackendSettings(int Port, string EvidenceDirectory, LoginMo
     public MissionRewardSource? MissionRewards { get; init; }
     // Pickups paid here go to the other players' backends, and theirs come in, through multiplayer (PickupShare).
     public PickupRelay? Pickups { get; init; }
+    // A host's finished missions go to its joiners' backends, and theirs come in, through multiplayer (CoopRewardShare).
+    public CoopRewardRelay? CoopRewards { get; init; }
     // The lobby browser's API (null: the routes answer that there is none); its multiplayer services are attached later.
     public Multiplayer.BrowseApi? Browse { get; init; }
 }
@@ -158,7 +160,7 @@ public static partial class LocalBackend
         var (hellforgeWar, liveWar) = Wars(settings);
         var profile = settings.Profile;
         if (settings.StartupFixtures) profile ??= ProfileStore.Open(null);
-        var missions = profile != null ? new MissionService(profile, settings.Pickups)
+        var missions = profile != null ? new MissionService(profile, settings.Pickups, settings.CoopRewards)
         {
             Registered = settings.RegisteredItems, LocalAccount = settings.LocalAccount, Reports = hellforgeWar, RewardSettings = settings.MissionRewards
         } : null;
