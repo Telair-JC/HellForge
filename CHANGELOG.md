@@ -32,6 +32,11 @@ On `dev`, since 0.5.0-beta.
   runs. Two buttons set every value at once: Default Progression, and Accelerated Progression, which roughly doubles
   medals and XP. Each completed objective still adds 50 XP. (#596)
  (Update CHANGELOG.md)
+- **Mission pickups you can set.** Settings has a new Mission Pickups section, under Mission Rewards, with the amount each
+  Forge Credits, medals and requisition pile pays: four Forge Credits amounts, three for medals and three for requisition.
+  The boxes start at HellForge's own amounts, so nothing changes until you edit one, and how often each amount comes is not
+  changed. A change applies to the next pile, and the section is locked while a session runs. Two buttons set every amount
+  at once: Default Pickups, and Accelerated Pickups.
 - **Super Earth is playable.** Its seven mega cities now offer missions at every difficulty, as in the live war's
   Battle for Super Earth. Super Earth stays Super Earth's: an enemy attacks it. In All planets open the Illuminate
   attack. In Custom planets you can give Super Earth any enemy, with that enemy's subfactions and surges, like any

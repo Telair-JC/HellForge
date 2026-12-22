@@ -755,6 +755,9 @@ try
     CoopRewardShareTests.Run(root, Check);
     results.Add(new { mode = "coop-rewards", outcome = "passed" });
     Console.WriteLine("PASS co-op rewards: the host's mission pays each joiner from its own settings once, with the squad's samples and its own weapon; lost frames and answers are sent again, forged or out-of-range missions pay nothing, the host's queue survives a restart");
+    MissionPickupPayoutTests.Run(root, Check);
+    results.Add(new { mode = "mission-pickups", outcome = "passed" });
+    Console.WriteLine("PASS mission pickups: a pile pays this machine's own amounts (every amount of every kind), the picking game's backend answers its own, a joiner's profile is credited from its own table, the file is read again when it changes, a broken file pays the defaults");
     RecordGuardTests.Run(root, Check);
     await DirectoryTests.Run(root, Check);
     results.Add(new { mode = "directory", outcome = "passed" });

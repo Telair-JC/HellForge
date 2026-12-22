@@ -19,6 +19,8 @@ Every HellForge document, by who it is for, and what an installation holds. To i
 - [Custom planets](planet-modifiers.md): the war where you pick each planet's enemy, subfactions and surges (a Jet
   Brigade, a Hulk surge) on the launcher's Planets page, shared with your lobby.
 - [Mission rewards](mission-rewards.md): setting the medals, XP and requisition each difficulty pays, in Settings.
+- [Mission pickups](mission-pickups.md): setting what a Forge Credits, medals or requisition pile pays when picked up, in
+  Settings.
 - [Co-op and public lobbies](multiplayer.md): playing with friends and in public lobbies, and which settings decide
   who can join.
 - [Linux (Proton)](linux.md): the experimental Linux setup: installing, updating, sessions, co-op, account sync and

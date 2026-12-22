@@ -133,6 +133,7 @@ public partial class MainWindow : Window
         InitializeSandboxSettings();
         InitializeStrangers();
         InitializeMissionRewards();
+        InitializeMissionPickups();
         InitializeLiveChanges();
         InitializeLuaCompatibility();
         var war = ProfileStore.LoadWar(paths);
@@ -907,7 +908,7 @@ public partial class MainWindow : Window
         if (running && NewProfileForm.IsVisible) ShowNewProfileForm(false);
         if (!running) SetLiveBackend(null);
         SetModsLocked(running);
-        SetWeaponLevelsLocked(running); SetMissionRewardsLocked(running);
+        SetWeaponLevelsLocked(running); SetMissionRewardsLocked(running); SetMissionPickupsLocked(running);
         UpdateSettingsImport();
         UpdateLanguages();
     }

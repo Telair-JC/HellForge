@@ -27,6 +27,8 @@ sealed partial class PlaySession
         WarArguments(start);
         // Every war pays the player's mission rewards; the backend reads the file whenever it changes.
         start.ArgumentList.Add("--mission-rewards"); start.ArgumentList.Add(HellForge.Core.MissionRewardTable.PathFor(Path.GetFullPath(options.Install)));
+        // The same for the amount each pile pays.
+        start.ArgumentList.Add("--mission-pickups"); start.ArgumentList.Add(HellForge.Core.MissionPickupTable.PathFor(Path.GetFullPath(options.Install)));
         // --modset: joiners lacking this session's mods may download them (ModSync); --mods: co-op plays with the host's
         // Local Stats (StatsShare).
         foreach (var argument in new[] { "--mods", install.Mods, "--modset", ModSetFile }) start.ArgumentList.Add(argument);

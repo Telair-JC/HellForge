@@ -621,6 +621,20 @@
 
             <Border Classes="card">
               <StackPanel Spacing="8">
+                <TextBlock Text="MISSION PICKUPS" Classes="h2" />
+                <TextBlock Classes="muted" TextWrapping="Wrap"
+                           Text="What a pile on the map pays when it is picked up: Forge Credits, medals and requisition slips. Each box is one amount a pile can pay, and the percentage above it is how often a pile pays that amount; how often stays as it is. The values start as Default Pickups, HellForge's own; Accelerated Pickups raises every amount. A changed value is saved in mission-pickups.json and applies to the next pile you pick up." />
+                <Grid x:Name="MissionPickupsGrid" ColumnDefinitions="Auto,*,*,*,*" RowSpacing="4" ColumnSpacing="8" />
+                <TextBlock x:Name="MissionPickupsLockedText" Classes="muted" IsVisible="False" Text="Locked while a session runs: stop the session to change these." />
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                  <Button x:Name="MissionPickupsDefaultButton" Classes="ghost" Content="Default Pickups" />
+                  <Button x:Name="MissionPickupsAcceleratedButton" Classes="ghost" Content="Accelerated Pickups" />
+                </StackPanel>
+              </StackPanel>
+            </Border>
+
+            <Border Classes="card">
+              <StackPanel Spacing="8">
                 <TextBlock Text="SANDBOX" Classes="h2" />
                 <CheckBox x:Name="SandboxBox" Content="Run the game sandboxed" />
                 <TextBlock Classes="muted" TextWrapping="Wrap"
