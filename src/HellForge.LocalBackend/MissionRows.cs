@@ -55,8 +55,8 @@ internal static class MissionRows
         return row.ValueKind == JsonValueKind.Object && row.TryGetProperty("id32", out var id) &&
             id.ValueKind == JsonValueKind.Number && id.TryGetInt64(out key) &&
             row.TryGetProperty("amount", out var amount) && amount.ValueKind == JsonValueKind.Number &&
-            amount.TryGetDecimal(out value) && value is > 0 and <= 100 &&
-            (key != CivilianKilled || decimal.Truncate(value) == value);
+            amount.TryGetDecimal(out value) && value > 0 &&
+            (key == CivilianKilled ? decimal.Truncate(value) == value : value <= 100);
     }
 
     static bool ValidCount(long key, decimal value, int difficulty)
@@ -76,7 +76,8 @@ internal static class MissionRows
             if (!ReadBadge(row, out var key, out var value)) continue;
             if (key == CivilianKilled)
             {
-                casualties = Math.Max(casualties, (long)value);
+                // Any count is charged: dropping a high one would cancel the penalty. The limit only keeps the sum in range.
+                casualties = Math.Max(casualties, (long)Math.Min(value, int.MaxValue));
                 continue;
             }
             AddBadge(key, value, difficulty, seen, steps);

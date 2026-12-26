@@ -32,6 +32,8 @@ internal static class MissionEconomy
             var rule = rules.Rows[id];
             yield return (id, rule.X, rule.R, rule.M);
         }
+        // The game shows the penalty, in the mission and on the results screen, only for a price below zero.
+        if (rules.CivilianPenalty > 0) yield return (CivilianKilled, 0, -rules.CivilianPenalty, 0);
     }
 
     // Steps are one-based. Missing or unsupported steps use the same fallback as a win without badges.

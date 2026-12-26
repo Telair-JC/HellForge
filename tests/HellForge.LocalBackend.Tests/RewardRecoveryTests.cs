@@ -336,6 +336,10 @@ static class RewardRecoveryTests
             Require(CheckPrices(Civil(0),5) is {XP:175,R:875},"civil control");
             Require(CheckPrices(Civil(7),5) is {XP:175,R:569},"civil once before scaling");
             Require(CheckPrices(Civil(40),5) is {XP:175,R:0},"civil floor");
+            foreach (var count in new[] { 100, 101, 5000, int.MaxValue })
+                Require(CheckPrices(Civil(count),5) is {XP:175,R:0},"civil count " + count);
+            Require(CheckPrices("[{\"id32\":889185878,\"amount\":1},{\"id32\":2183770126,\"amount\":79228162514264337593543950335}]",5)
+                is {XP:175,R:0},"civil count over the limit");
             var mixed = "[{\"id32\":889185878,\"amount\":1},{\"id32\":889185878,\"amount\":1},{\"id32\":42,\"amount\":99},null]";
             Require(CheckPrices(mixed,5) is {XP:175,R:875,Medals:null},"mixed");
             Require(CheckPrices("[{\"id32\":2320144617,\"amount\":1}]",5) is {XP:null,R:null,Medals:8},"medals only");
@@ -467,7 +471,7 @@ static class RewardRecoveryTests
 
         // /Mission/RewardEntries is the API table used to explain the same badge amounts; check it on its own.
         var entries = LocalBackend.LoadStartupFixtures()["/Mission/RewardEntries"].GetProperty("badges");
-        Require(entries.GetArrayLength() == 45, "RewardEntries count");
+        Require(entries.GetArrayLength() == 46, "RewardEntries count");
         JsonElement Entry(long id) => entries.EnumerateArray().Single(row => row.GetProperty("id32").GetInt64() == id);
         var sideEntry = Entry(185689788);
         Require(sideEntry.GetProperty("influence").GetInt32() == 40 &&
@@ -480,6 +484,11 @@ static class RewardRecoveryTests
         var timeEntry = Entry(1449100876);
         Require(timeEntry.GetProperty("amount").GetInt32() == 2 && timeEntry.GetProperty("influence").GetInt32() == 1 &&
             timeEntry.GetProperty("itemRewards")[0].GetProperty("amount").GetInt32() == 4, "RewardEntries time row");
+        // The game shows a kill's penalty, in the mission and on the results screen, only for a price below zero.
+        var killEntry = Entry(0x8229B00E);
+        Require(killEntry.GetProperty("influence").GetInt32() == 0 &&
+            killEntry.GetProperty("itemRewards")[0].GetProperty("mixId").GetUInt32() == MissionService.RequisitionMixId &&
+            killEntry.GetProperty("itemRewards")[0].GetProperty("amount").GetInt32() == -25, "RewardEntries kill row");
 
         using var store = ProfileStore.Open(ReplayProfile(root, "profile"));
         var service = new MissionService(store);
