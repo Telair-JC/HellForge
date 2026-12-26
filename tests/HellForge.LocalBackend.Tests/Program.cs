@@ -576,14 +576,14 @@ try
                     "Looted samples or requisition not saved.");
                 Check(held.GetValueOrDefault(MissionService.MedalsMixId) == MissionService.Rewards.Medals(4), "A won mission's medals not saved.");
             }
-            // Level 11 pays half as much XP and medals again as level 10; the operation's card shows its medals; heavy loot
+            // Without rows level 11 pays half as much XP and medals again as level 10; its operation's card shows its missions' medals; heavy loot
             // is granted but its reply list stays empty (the client refuses {mixId, amount} there).
             Check(MissionService.Rewards.Experience(11, true, 0) * 2 == MissionService.Rewards.Experience(10, true, 0) * 3 &&
                 MissionService.Rewards.Medals(11) * 2 == MissionService.Rewards.Medals(10) * 3, "Level 11 does not pay 50% more XP and medals than level 10.");
             using (var created = await Post("/Operation/Create", "{\"operations\":[{\"id\":8,\"difficulty\":11,\"missions\":[{\"index\":0},{\"index\":1},{\"index\":2}]}]}"))
             {
                 var card = created.RootElement.GetProperty("operations")[0].GetProperty("rewards")[0];
-                Check(card.GetProperty("id32").GetUInt32() == MissionService.MedalRewardMixId && card.GetProperty("amount").GetInt64() == 3 * MissionService.Rewards.Medals(11) &&
+                Check(card.GetProperty("id32").GetUInt32() == MissionService.MedalRewardMixId && card.GetProperty("amount").GetInt64() == 14 + 17 + 20 &&
                     card.GetProperty("isFullReward").GetBoolean(), "The operation's medal card is wrong.");
             }
             for (var mission = 0; mission < 2; mission++)

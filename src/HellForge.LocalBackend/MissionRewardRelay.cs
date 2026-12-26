@@ -9,7 +9,7 @@ public sealed class MissionRewardRelay
     {
         internal const uint CommonId = 0xEDF6EAF5, RareId = 0xB1ED1C41, SuperId = 0xDAC0E9DB;
         internal bool Valid => Guid.TryParseExact(Mission, "D", out var id) && id != Guid.Empty && id.ToString("D") == Mission &&
-            (Rows == null || (Success && MissionRows.Parse(Rows, Difficulty) != null)) && Difficulty is >= 1 and <= 11 && Objectives is >= 0 and <= 20 &&
+            (Rows == null || MissionRows.Parse(Rows, Difficulty, Success) != null) && Difficulty is >= 1 and <= 11 && Objectives is >= 0 and <= 20 &&
             Common is >= 0 and <= 500 && Rare is >= 0 and <= 250 && Super is >= 0 and <= 100 &&
             (Packages == null || Packages.Length <= MissionService.MaxPackageUpdates && !Packages.Contains(0u) &&
                 Packages.Distinct().Count() == Packages.Length);
@@ -22,11 +22,8 @@ public sealed class MissionRewardRelay
                 return known ? false : null;
             var economy = MissionEconomy.Calculate(new(Rows, Difficulty, Success, Objectives));
             var items = new Dictionary<uint, long>();
-            if (Success)
-            {
-                items[MissionService.MedalsMixId] = economy.Medals;
-                items[MissionService.RequisitionMixId] = economy.Requisition;
-            }
+            if (economy.Medals > 0) items[MissionService.MedalsMixId] = economy.Medals;
+            if (economy.Requisition > 0) items[MissionService.RequisitionMixId] = economy.Requisition;
             if (Common > 0) items[CommonId] = Common;
             if (Rare > 0) items[RareId] = Rare;
             if (Super > 0) items[SuperId] = Super;

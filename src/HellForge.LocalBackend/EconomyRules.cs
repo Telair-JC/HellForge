@@ -21,7 +21,7 @@ internal sealed record EconomyRules
 
     internal ImmutableArray<int> DifficultyExperience { get; init; } = [100, 150, 200, 300, 400, 500, 650, 800, 1000, 1200, 1500, 2250];
     internal ImmutableArray<int> DifficultyMedals { get; init; } = [0, 2, 2, 3, 4, 5, 6, 7, 8, 9, 10, 15];
-    internal ImmutableArray<decimal> Factors { get; init; } = [0m,1m,1m,1.25m,1.5m,1.75m,2m,2.5m,3m,3.5m,4m];
+    internal ImmutableArray<decimal> Factors { get; init; } = [0m,1m,1m,1.25m,1.5m,1.75m,2m,2.5m,3m,3.5m,4m,6m];
     static Dictionary<long, (int X, int R, int D, int M)> Defaults() => new()
     {
         // Special objective amounts already include difficulty times completion.
@@ -71,5 +71,9 @@ internal sealed record EconomyRules
         [2328168609L] = (0,0,10,9),
         [1544112617L] = (0,0,10,12),
         [3041491160L] = (0,0,10,15),
+        // Level 11 is a mod's, so its medals and factor are HellForge's own: its missions are longer than level 10's.
+        [1685923544L] = (0,0,11,14),
+        [2814129186L] = (0,0,11,17),
+        [2995790519L] = (0,0,11,20),
     };
 }

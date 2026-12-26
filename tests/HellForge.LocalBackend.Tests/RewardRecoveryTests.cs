@@ -373,6 +373,17 @@ static class RewardRecoveryTests
                     Held(users[i],MissionService.MedalsMixId)==initial[i].M+total,"balance "+i);
                 Console.WriteLine($"PASS both D5 {350*count} XP {1470*count} R {total} M");
             }
+            // A lost mission's facts reach the guest too: (50, 200 - 2 * 25) * 6 and no medals.
+            var before = users.Select(m=>(X:XP(m),R:Held(m,MissionService.RequisitionMixId),M:Held(m,MissionService.MedalsMixId))).ToArray();
+            id=h.Missions.Handle("/Operation/Mission/Start", JsonSerializer.SerializeToElement(new { })).Reply["missionId"]!.ToString();
+            h.Missions.Handle("/Operation/Mission/end",JsonSerializer.SerializeToElement(new {
+                missionId=id,difficultyType=11,missionSuccess=false,
+                participants=new[]{Host,Guest}.Select(a=>new{platformAccountId=a.ToString()}),
+                badges=new[]{new{id32=1748229498L,amount=1},new{id32=0x8229B00EL,amount=2}}
+            }));
+            Require(PickupShareTests.Eventually(()=>Queue(h)==null && XP(g)==before[1].X+300),"lost delivery");
+            for(int i=0;i<2;i++) Require(XP(users[i])==before[i].X+300 && Held(users[i],MissionService.RequisitionMixId)==before[i].R+900 &&
+                Held(users[i],MissionService.MedalsMixId)==before[i].M,"lost balance "+i);
             return;
         }
 
@@ -471,7 +482,7 @@ static class RewardRecoveryTests
 
         // /Mission/RewardEntries is the API table used to explain the same badge amounts; check it on its own.
         var entries = LocalBackend.LoadStartupFixtures()["/Mission/RewardEntries"].GetProperty("badges");
-        Require(entries.GetArrayLength() == 46, "RewardEntries count");
+        Require(entries.GetArrayLength() == 49, "RewardEntries count");
         JsonElement Entry(long id) => entries.EnumerateArray().Single(row => row.GetProperty("id32").GetInt64() == id);
         var sideEntry = Entry(185689788);
         Require(sideEntry.GetProperty("influence").GetInt32() == 40 &&
@@ -530,6 +541,31 @@ static class RewardRecoveryTests
         Require(Experience(store) == xp0 + 501 && Held(store, MissionService.RequisitionMixId) == r0 + 2308 &&
             Held(store, MissionService.MedalsMixId) == m0 + 8, "unknown-row balance");
         Require(HasPaid(store, unknownId), "unknown-row paid receipt");
+
+        // Lost missions pay for what was done, without medals, whatever row the report has; difficulty 11 has rows of its own.
+        // Expected pay: the rows' sum times the difficulty's factor.
+        foreach (var (name, difficulty, won, badges, xp, req, medals) in new (string, int, bool, JsonArray?, long, long, long)[]
+        {
+            ("lost D7", 7, false, Badges((1748229498, 1), (1595769879, 2), (2701252726, 3), (2183770126, 2)), 225, 1375, 0),
+            ("lost with a medal row", 5, false, Badges((1748229498, 2), (2320144617, 1)), 175, 700, 0),
+            ("lost, more kills than pay", 7, false, Badges((1748229498, 1), (2183770126, 20)), 125, 0, 0),
+            ("lost with nothing done", 7, false, Badges((42424242, 3)), 0, 0, 0),
+            ("lost without a report", 7, false, null, 400, 0, 0),
+            ("won D11", 11, true, Badges((889185878, 1), (3973473708, 4), (2995790519, 1)), 1080, 4200, 20),
+            ("lost D11", 11, false, Badges((1748229498, 1)), 300, 1200, 0)
+        })
+        {
+            xp0 = Experience(store); r0 = Held(store, MissionService.RequisitionMixId); m0 = Held(store, MissionService.MedalsMixId);
+            var body = Body(Guid.NewGuid().ToString("D"), badges);
+            (body["difficultyType"], body["missionSuccess"]) = (difficulty, won);
+            var reply = service.Handle("/Operation/Mission/end", JsonSerializer.SerializeToElement(body)).Reply;
+            Require(reply["experience"]!.GetValue<long>() == xp && Reward(reply, MissionService.RequisitionMixId) == req && Reward(reply, MissionService.MedalsMixId) == medals, name);
+            Require(Experience(store) == xp0 + xp && Held(store, MissionService.RequisitionMixId) == r0 + req && Held(store, MissionService.MedalsMixId) == m0 + medals, name + " balance");
+            var factor = reply["multipliers"]!.AsArray().SingleOrDefault()?["factor"]!.GetValue<decimal>();
+            Require(factor == (badges == null ? null : difficulty switch { 5 => 1.75m, 7 => 2.5m, _ => 6m }), name + " multiplier");
+        }
+        var card = service.Handle("/Operation/Create", JsonSerializer.SerializeToElement(new { operations = new[] { new { id = 77, difficulty = 11, missions = new[] { 1, 2, 3 } } } })).Reply;
+        Require(card["operations"]![0]!["rewards"]![0]!["amount"]!.GetValue<long>() == 14 + 17 + 20, "D11 operation medals");
 
         // Repeated End for the first mission id returns zero and changes neither the balance nor the receipt list.
         xp0 = Experience(store); r0 = Held(store, MissionService.RequisitionMixId); m0 = Held(store, MissionService.MedalsMixId);

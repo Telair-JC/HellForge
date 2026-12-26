@@ -18,8 +18,8 @@ namespace HellForge.LocalBackend;
 //   POST /Progression/inventory/consume  0xeea479dc  body {consumedItems:[{mixId, amount}]} sent as a mission ends (the
 //                                               dispatcher has no reply case for it): acknowledged, nothing taken.
 // Rewards are local rules, not Arrowhead's: XP by difficulty, success and objectives; requisition; medals for a won
-// mission; looted samples as the client reports them. Level 11 (a mod's, native/mod-loader/difficulty.c) pays half as much
-// XP and medals again as level 10. Each mission id is paid once (ProfileStore.ApplyMissionRewards). Mastery: docs/internals.md.
+// mission; looted samples as the client reports them. MissionEconomy works them out from the report's rows, level 11's (a
+// mod's, native/mod-loader/difficulty.c) too. Each mission id is paid once (ProfileStore.ApplyMissionRewards). Mastery: docs/internals.md.
 public sealed class MissionService
 {
     public const uint RequisitionMixId = 0xD7150EEC;
@@ -167,7 +167,7 @@ public sealed class MissionService
         return new JsonObject { ["operations"] = operations };
     }
 
-    static readonly uint[] EffectIds = [0U,1029670384U,2459419623U,2389643433U,4122185694U,33707031U,1237009911U,1155577500U,851354768U,1714937842U,1551907567U];
+    static readonly uint[] EffectIds = [0U,1029670384U,2459419623U,2389643433U,4122185694U,33707031U,1237009911U,1155577500U,851354768U,1714937842U,1551907567U,2736093795U];
     internal static string EconomyEntries() => EconomyEntries(EconomyRules.Hmo5);
 
     internal static string EconomyEntries(EconomyRules rules)
@@ -185,9 +185,9 @@ public sealed class MissionService
     internal static (long? XP, long? R, long? Medals)? PriceRows(string? rows, int difficulty) =>
         MissionEconomy.PriceRows(rows, difficulty);
 
-    string? ReadRows(JsonElement body, bool success)
+    string? ReadRows(JsonElement body)
     {
-        if (!success || !Guid.TryParse(FindString(body,"missionId"),out var id) || id == Guid.Empty ||
+        if (!Guid.TryParse(FindString(body,"missionId"),out var id) || id == Guid.Empty ||
             !body.TryGetProperty("participants",out var ps) || ps.ValueKind != JsonValueKind.Array || ps.GetArrayLength() is < 1 or > 4 ||
             !body.TryGetProperty("badges",out var rows) || rows.ValueKind != JsonValueKind.Array || rows.GetArrayLength()>64) return null;
         var clean = new JsonArray();
@@ -223,8 +223,8 @@ public sealed class MissionService
         var difficulty = (int)(FindInt(body, "difficultyType") ??
             (FindInt(body, "operationId") is { } op ? profile.OperationLevel(op) : null) ?? 1);
         var objectives = CountSucceededObjectives(body);
-        var rows = ReadRows(body,success);
-        if (MissionRows.Parse(rows, difficulty) == null) rows = null;
+        var rows = ReadRows(body);
+        if (MissionRows.Parse(rows, difficulty, success) == null) rows = null;
         var facts = new MissionEconomy.Facts(rows, difficulty, success, objectives);
         var economy = MissionEconomy.Calculate(facts, Rules);
         var experience = economy.XP;
@@ -277,7 +277,7 @@ public sealed class MissionService
         return new JsonObject
         {
             ["operationId"] = FindInt(body, "operationId") ?? 0, ["missionIndex"] = FindInt(body, "missionIndex") ?? 0,
-            ["missionId"] = missionId ?? "", ["experience"] = experience, ["multipliers"] = paid && economy.HasPrices && economy.Factor != 1m && difficulty > 0 && difficulty < EffectIds.Length ? new JsonArray(new JsonObject { ["id32"]=EffectIds[difficulty], ["factor"]=economy.Factor, ["influenceFactor"]=1 }) : new JsonArray(),
+            ["missionId"] = missionId ?? "", ["experience"] = experience, ["multipliers"] = paid && economy.HasPrices && economy.Factor != 1m && difficulty > 0 && difficulty < EffectIds.Length ? new JsonArray(new JsonObject { ["id32"]=EffectIds[difficulty], ["factor"]=economy.Factor, ["influenceFactor"]=economy.Factor }) : new JsonArray(),
             ["badges"] = new JsonArray(), ["campaignWon"] = false, ["impact"] = 0, ["othersImpactPlanet"] = 0,
             ["othersImpactCommunityTarget"] = 0, ["othersImpactPlanetEvent"] = 0, ["progressionPackageUpdates"] = updates,
             // Heavy loot is granted above, but its reply list wants {id32, rewards: [...]} per heavy item (parser 0x105e6b0;
