@@ -7,8 +7,13 @@ try {
     if ($LASTEXITCODE -ne 0) { throw 'Build failed.' }
     dotnet run --project tests/HellForge.Tests --no-build
     if ($LASTEXITCODE -ne 0) { throw 'Integration checks failed.' }
-    dotnet run --project tests/HellForge.LocalBackend.Tests --no-build
-    if ($LASTEXITCODE -ne 0) { throw 'Local backend checks failed.' }
+    $backendOutput = dotnet run --project tests/HellForge.LocalBackend.Tests --no-build
+    $backendExit = $LASTEXITCODE
+    $backendOutput | Write-Output
+    if ($backendExit -ne 0) { throw 'Local backend checks failed.' }
+    if (@($backendOutput | Where-Object { $_ -ceq 'PASS D5 replay solo=3 duo=3 totals=1306/6369/18' }).Count -ne 1) {
+        throw 'Missing or repeated D5 replay result.'
+    }
     if ($env:HELLFORGE_TEST_CATALOGUE -and
         (Test-Path (Join-Path $env:HELLFORGE_TEST_CATALOGUE 'progression-data.json')) -and
         (Test-Path (Join-Path $env:HELLFORGE_TEST_CATALOGUE 'item-catalog.json'))) {
