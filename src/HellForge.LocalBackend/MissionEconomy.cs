@@ -27,7 +27,7 @@ internal static class MissionEconomy
     // nothing. Without a usable report it pays the fallback's share.
     static Payout Lost(string? rows, int difficulty, int objectives, EconomyRules rules) =>
         MissionRows.Parse(rows, difficulty, success: false) is { } done
-            ? new(Scale(Experience(done, rules), difficulty, rules), Scale(Requisition(done, rules), difficulty, rules), 0, true, false, rules.Factors[difficulty])
+            ? new(Scale(Experience(done, rules), difficulty, rules), Scale(Requisition(done, difficulty, rules), difficulty, rules), 0, true, false, rules.Factors[difficulty])
             : new(Experience(difficulty, false, objectives, rules), 0, 0, false, false, 1m);
 
     internal static IEnumerable<(long Id, int XP, int R, int Medals)> Entries() =>
@@ -79,15 +79,21 @@ internal static class MissionEconomy
     {
         if (MissionRows.Parse(rows, difficulty) is not { } done) return null;
         var priced = done.Counts.Count > 0;
-        return (priced ? Scale(Experience(done, rules), difficulty, rules) : null, priced ? Scale(Requisition(done, rules), difficulty, rules) : null,
+        return (priced ? Scale(Experience(done, rules), difficulty, rules) : null, priced ? Scale(Requisition(done, difficulty, rules), difficulty, rules) : null,
             done.Step is long key ? rules.Rows[key].M : null);
     }
 
     static decimal Experience(MissionRows.Parsed done, EconomyRules rules) => done.Counts.Sum(row => rules.Rows[row.Key].X * row.Value);
 
-    // Casualties are deducted before difficulty scaling, never against pickups or saved balance.
-    static decimal Requisition(MissionRows.Parsed done, EconomyRules rules) =>
-        Math.Max(0m, done.Counts.Sum(row => rules.Rows[row.Key].R * row.Value) - rules.CivilianPenalty * done.Casualties);
+    // Casualties are deducted before difficulty scaling, never against pickups or saved balance. A penalty that takes the
+    // results screen's sum to 0 pays 0, as the screen shows. The screen counts a special objective once, without its
+    // difficulty, so its sum can be gone while the report's is not; paying the rest then breaks the screen's count.
+    static decimal Requisition(MissionRows.Parsed done, int difficulty, EconomyRules rules)
+    {
+        var penalty = (decimal)rules.CivilianPenalty * done.Casualties;
+        var shown = done.Counts.Sum(row => rules.Rows[row.Key].R * (Special(row.Key) ? row.Value / difficulty : row.Value));
+        return penalty > 0 && penalty >= shown ? 0 : done.Counts.Sum(row => rules.Rows[row.Key].R * row.Value) - penalty;
+    }
 
     static long Scale(decimal sum, int difficulty, EconomyRules rules) =>
         (long)decimal.Round(sum * rules.Factors[difficulty], 0, MidpointRounding.AwayFromZero);

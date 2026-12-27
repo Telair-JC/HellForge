@@ -461,7 +461,7 @@ static class RewardRecoveryTests
         static long Held(ProfileStore store, uint mix) => ProfileStore.Held(store.Current()["inventory"]!["items"]!.AsArray(), mix);
         static long Reward(JsonNode reply, uint mix) => reply["rewards"]!.AsArray()
             .Where(row => row!["mixId"]!.GetValue<uint>() == mix).Sum(row => row!["amount"]!.GetValue<long>());
-        static JsonArray Badges(params (long Id, int Amount)[] rows)
+        static JsonArray Badges(params (long Id, decimal Amount)[] rows)
         {
             var badges = new JsonArray();
             foreach (var row in rows) badges.Add(new JsonObject { ["id32"] = row.Id, ["amount"] = row.Amount });
@@ -551,6 +551,11 @@ static class RewardRecoveryTests
             ("lost, more kills than pay", 7, false, Badges((1748229498, 1), (2183770126, 20)), 125, 0, 0),
             ("lost with nothing done", 7, false, Badges((42424242, 3)), 0, 0, 0),
             ("lost without a report", 7, false, null, 400, 0, 0),
+            // A special objective is 100 on the results screen and 100 a level in the report: 23 kills (575) take the
+            // screen's 432 to 0, so 0 is paid, not the report's 257 x 1.75. At 17 kills (425) the screen has 7 left.
+            ("won D5, more kills than the screen's pay", 5, true, Badges((280848384, 1), (1449100876, 58), (2183770126, 23), (0xB7177842, 5), (3973473708, 2)), 347, 0, 6),
+            ("won D5, fewer kills than the screen's pay", 5, true, Badges((280848384, 1), (1449100876, 58), (2183770126, 17), (0xB7177842, 5), (3973473708, 2)), 347, 712, 6),
+            ("lost D7, a special objective part done", 7, false, Badges((0xB7177842, 3.5m), (2183770126, 2)), 175, 0, 0),
             ("won D11", 11, true, Badges((889185878, 1), (3973473708, 4), (2995790519, 1)), 1080, 4200, 20),
             ("lost D11", 11, false, Badges((1748229498, 1)), 300, 1200, 0)
         })
